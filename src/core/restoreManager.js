@@ -185,13 +185,14 @@ export class RestoreManager {
   async restoreSQLite(backupPath) {
     logger.info(`Starting SQLite restore from: ${backupPath}`);
 
+    let db;
     try {
       if (!fs.existsSync(backupPath)) {
         throw new Error(`Backup file not found: ${backupPath}`);
       }
 
       // Open SQLite database
-      const db = new Database(this.config.sqlitePath);
+      db = new Database(this.config.sqlitePath);
 
       // Read JSONL file line by line
       const fileStream = fs.createReadStream(backupPath);
@@ -243,13 +244,13 @@ export class RestoreManager {
         restoreTransaction(batch);
       }
 
-      db.close();
-
       logger.info(`SQLite restore completed successfully. Total rows restored: ${totalRestored}`);
       return { success: true, message: "SQLite restore completed", totalRestored };
     } catch (error) {
       logger.error(`SQLite restore failed: ${error.message}`);
       return { success: false, error: error.message };
+    } finally {
+      db.close();
     }
   }
 }

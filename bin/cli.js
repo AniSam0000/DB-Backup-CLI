@@ -344,7 +344,7 @@ program
  *
  * Examples:
  * - db-backup schedule mongodb "0 2 * * *"    (Every day at 2 AM)
- * - db-backup schedule neon "0 (slash)6 * * *"     (Every 6 hours with slash)
+ * - db-backup schedule neon "0 *'/'6 * * *"     (Every 6 hours with slash)
  * - db-backup schedule sqlite "0 0 * * 0"     (Every Sunday at midnight)
  *
  * Note: Implement scheduling logic in scheduler.js

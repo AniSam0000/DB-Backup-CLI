@@ -100,7 +100,7 @@ db-backup test-all
 ```
 
 ### 💾 Backing up Databases
-Create on-demand backups. Backups are stored by default in a local `backups/` folder.
+Create on-demand backups. Backups are stored as **JSONL** (JSON Lines) files in `backups/<database-type>/`, each line containing one document/row with its collection/table name. A separate metadata JSON file accompanies each backup with counts and timestamps.
 
 ```bash
 db-backup backup <database> [options]
@@ -108,31 +108,33 @@ db-backup backup <database> [options]
 
 **Options:**
 - `--notify`: Triggers a Telegram alert when the backup succeeds or fails.
-- `--name <filename>`: Override the default backup filename.
+- `--name <name>`: Custom label for the backup (used in the filename for SQLite; for MongoDB/Neon it identifies the database to back up).
 
 *Examples:*
 ```bash
 db-backup backup mongodb --notify
-db-backup backup neon --name production_db_snapshot
+db-backup backup neon
+db-backup backup sqlite --name production
 ```
 
 ### 🔄 Restoring Databases
-Restore your database from an existing backup file.
+Restore your database from an existing JSONL backup file. Backups are stored in `backups/<database-type>/` with `.jsonl` extension.
 
 ```bash
-db-backup restore <database> <path/to/backup/file> [options]
+db-backup restore <database> <path/to/backup.jsonl> [options]
 ```
 
 **Options:**
 - `--notify`: Triggers a Telegram alert when the restoration finishes.
 
-*Example:*
+*Examples:*
 ```bash
-db-backup restore sqlite ./backups/sqlite_backup.db --notify
+db-backup restore mongodb ./backups/mongodb/backup_20260605133255.jsonl --notify
+db-backup restore sqlite ./backups/sqlite/backup_production_20260605133255.jsonl
 ```
 
 ### ⏰ Scheduling Backups
-Automate your backups using standard cron expressions.
+Automate your backups using standard cron expressions. Scheduling commands are currently **placeholders** — see the [Roadmap](#️-whats-next--roadmap) for implementation status.
 
 ```bash
 # Schedule a daily backup at 2 AM

@@ -77,7 +77,7 @@ export class BackupManager {
     logger.info(`Starting MongoDB backup for database: ${dbName}`);
 
     const client = new MongoClient(this.config.atlasUri);
-    const backupDir = path.join(this.backupsDir, "mongodb", dbName);
+    const backupDir = path.join(this.backupsDir, "mongodb");
 
     try {
       // Ensure backup directory exists
@@ -128,12 +128,19 @@ export class BackupManager {
         const cursor = collection.find({});
 
         try {
+          let batch = [];
           for await (const doc of cursor) {
-            // Write each document as JSONL with its collection name
-            const backupLine = { collection: collectionName, document: doc };
-            fs.appendFileSync(backupPath, JSON.stringify(backupLine) + "\n");
+            batch.push({ collection: collectionName, document: doc });
             processed++;
             totalDocuments++;
+
+            if (batch.length >= BATCH_SIZE) {
+              fs.appendFileSync(
+                backupPath,
+                batch.map((d) => JSON.stringify(d)).join("\n") + "\n",
+              );
+              batch = [];
+            }
 
             // Log progress every 10,000 documents
             if (processed % 10000 === 0) {
@@ -141,6 +148,14 @@ export class BackupManager {
                 `  Progress: ${collectionName} - ${processed}/${docCount} documents processed`,
               );
             }
+          }
+
+          // Flush remaining batch
+          if (batch.length > 0) {
+            fs.appendFileSync(
+              backupPath,
+              batch.map((d) => JSON.stringify(d)).join("\n") + "\n",
+            );
           }
         } finally {
           await cursor.close();
@@ -198,7 +213,7 @@ export class BackupManager {
     logger.info(`Starting Neon PostgreSQL backup for database: ${dbName}`);
 
     const client = new pg.Client({ connectionString: this.config.neonUri });
-    const backupDir = path.join(this.backupsDir, "neon", dbName);
+    const backupDir = path.join(this.backupsDir, "neon");
 
     try {
       // Ensure backup directory exists
@@ -277,9 +292,16 @@ export class BackupManager {
           offset += BATCH_SIZE;
         }
 
+        // Get actual column count
+        const columnsResult = await client.query(
+          `SELECT COUNT(*) as column_count FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1`,
+          [table],
+        );
+        const columnCount = parseInt(columnsResult.rows[0].column_count);
+
         metadata.tables[table] = {
           rowCount: rowCount,
-          columns: tables.length > 0 ? countResult.rows[0].count : 0,
+          columns: columnCount,
         };
 
         logger.info(`✓ Completed table: ${table} (${processed} rows)`);
@@ -328,6 +350,7 @@ export class BackupManager {
 
     const backupDir = path.join(this.backupsDir, "sqlite");
 
+    let db;
     try {
       // Ensure backup directory exists
       if (!fs.existsSync(backupDir)) {
@@ -335,7 +358,7 @@ export class BackupManager {
       }
 
       // Open SQLite database
-      const db = new Database(this.config.sqlitePath);
+      db = new Database(this.config.sqlitePath);
 
       // Get database server timestamp (SQLite) for filename
       const timeResult = db
@@ -424,9 +447,6 @@ export class BackupManager {
       logger.info(`SQLite backup saved to: ${backupPath}`);
       logger.info(`Metadata saved to: ${metadataPath}`);
 
-      // Close database
-      db.close();
-
       return {
         success: true,
         database: dbName,
@@ -442,6 +462,8 @@ export class BackupManager {
         success: false,
         error: error.message,
       };
+    } finally {
+      if (db) db.close();
     }
   }
 
